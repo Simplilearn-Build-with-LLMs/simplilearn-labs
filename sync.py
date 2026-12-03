@@ -41,7 +41,8 @@ MANIFEST = ROOT / ".labsync_manifest.json"   # what each file looked like at the
 PROTECTED = {".env"}   # student copies always win; never backed up or replaced
 # pip package name -> import name, used to spot missing packages
 REQUIRED_IMPORTS = {"openai": "openai", "python-dotenv": "dotenv", "pandas": "pandas",
-                    "matplotlib": "matplotlib", "chromadb": "chromadb"}
+                    "matplotlib": "matplotlib", "chromadb": "chromadb",
+                    "scikit-learn": "sklearn", "jsonschema": "jsonschema"}
 
 
 def git(*args, check=True):
