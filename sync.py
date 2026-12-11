@@ -97,17 +97,25 @@ def ensure_packages():
     stamp_file = ROOT / ".labsync_requirements"
     digest = hashlib.sha256(req.read_bytes() + sys.executable.encode()).hexdigest()
     missing = [pkg for pkg, mod in REQUIRED_IMPORTS.items() if importlib.util.find_spec(mod) is None]
-    if not missing and stamp_file.exists() and stamp_file.read_text() == digest:
+    if not missing and (not stamp_file.exists() or stamp_file.read_text() == digest):
+        stamp_file.write_text(digest)         # everything already installed (pip, uv, or by hand)
         return
-    print("[sync] Installing / updating Python packages (one time, about a minute)...")
-    cmd = [sys.executable, "-m", "pip", "install", "-q", "-r", str(req)]
-    # No virtual environment needed: each student has their own lab machine.
-    # Try a normal install, then a user install, then allow it on "externally managed" Pythons.
-    for extra in ([], ["--user"], ["--user", "--break-system-packages"]):
-        if subprocess.run(cmd + extra).returncode == 0:
+    print("[sync] Installing / updating Python packages (about a minute)...")
+    if importlib.util.find_spec("pip") is not None:
+        cmd = [sys.executable, "-m", "pip", "install", "-q", "-r", str(req)]
+        attempts = [cmd, cmd + ["--user"], cmd + ["--user", "--break-system-packages"]]
+    elif shutil.which("uv"):                  # venvs made with `uv venv` have no pip
+        attempts = [["uv", "pip", "install", "-q", "--python", sys.executable, "-r", str(req)]]
+    else:
+        attempts = [[sys.executable, "-m", "ensurepip", "-q"]]
+        attempts = [] if subprocess.run(attempts[0], capture_output=True).returncode else \
+                   [[sys.executable, "-m", "pip", "install", "-q", "-r", str(req)]]
+    for cmd in attempts:
+        if subprocess.run(cmd, capture_output=True).returncode == 0:
             break
     else:
-        print("[sync] Could not install packages automatically. Run:  pip install -r requirements.txt")
+        print("[sync] Could not install packages automatically. In the terminal run:")
+        print(f"       {sys.executable} -m pip install -r requirements.txt")
         return
     stamp_file.write_text(digest)
     if missing:
